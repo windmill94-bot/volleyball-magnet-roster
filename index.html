@@ -74,7 +74,10 @@ function sticker(name,key){
    if(e.pointerType==="mouse" && e.button!==0)return;
    e.preventDefault();
    const startX=e.clientX,startY=e.clientY,rect=el.getBoundingClientRect();
-   const ghost=el.cloneNode(true);ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;z-index:99999;opacity:.92;pointer-events:none;transform:scale(1.04);box-shadow:0 8px 22px #15283c55`;
+   const ghost=el.cloneNode(true);
+   const cs=getComputedStyle(el);
+   // Preserve the exact rendered sticker dimensions and typography while dragging.
+   ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;min-width:${cs.minWidth};max-width:${cs.maxWidth};box-sizing:${cs.boxSizing};font-size:${cs.fontSize};font-family:${cs.fontFamily};font-weight:${cs.fontWeight};line-height:${cs.lineHeight};padding:${cs.padding};border:${cs.border};border-radius:${cs.borderRadius};white-space:${cs.whiteSpace};overflow-wrap:${cs.overflowWrap};z-index:99999;opacity:.92;pointer-events:none;transform:none;box-shadow:0 8px 22px #15283c55`;
    document.body.appendChild(ghost);el.setPointerCapture(e.pointerId);
    let moved=false;
    const move=ev=>{if(ev.pointerId!==e.pointerId)return;const dx=ev.clientX-startX,dy=ev.clientY-startY;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;ghost.style.left=(rect.left+dx)+"px";ghost.style.top=(rect.top+dy)+"px";};
