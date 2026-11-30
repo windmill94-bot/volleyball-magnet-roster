@@ -19,7 +19,7 @@ input{width:100%;padding:10px;border:1px solid #d6dfeb;border-radius:8px;font-si
 .slot.r1{top:21.1%}.slot.r2{top:41.6%}.slot.r3{top:62.1%}
 .slot.c1{margin-left:0}.slot.c2{margin-left:14.7%}.slot.c3{margin-left:29.4%}
 .sticker{background:#fff;border:1px solid #cbd5e1;border-radius:7px;padding:7px 5px;min-width:80%;max-width:95%;text-align:center;font-weight:800;color:#24344b;box-shadow:0 3px 6px #14253b35;cursor:grab;user-select:none;overflow-wrap:anywhere;font-size:clamp(10px,1.25vw,16px)}
-.sticker:active{cursor:grabbing}.slot.over,.pool.over{outline:3px solid #f4b942;outline-offset:-4px;background:#fff7d9}
+.sticker:active{cursor:grabbing}.sticker{touch-action:none;-webkit-user-select:none;user-select:none}.slot.over,.pool.over{outline:3px solid #f4b942;outline-offset:-4px;background:#fff7d9}
 aside{background:white;border-radius:14px;padding:14px;box-shadow:0 4px 20px #20344b10;min-height:300px}
 aside h2{font-size:18px;margin:0 0 8px}.small{font-size:12px;color:#66758a;line-height:1.5}
 .pool{display:flex;flex-wrap:wrap;gap:7px;padding:8px 3px;min-height:100px;border:1px dashed #c7d2e1;border-radius:10px;margin-top:8px}
@@ -65,7 +65,25 @@ function render(){
  for(let i=0;i<18;i++){let side=i<9?"blue":"red",n=i%9,row=Math.floor(n/3),col=n%3;let slot=document.createElement("div");slot.className=`slot ${side} r${row+1} c${col+1}`;slot.dataset.slot=i;slot.addEventListener("dragover",e=>{e.preventDefault();slot.classList.add("over")});slot.addEventListener("dragleave",()=>slot.classList.remove("over"));slot.addEventListener("drop",e=>{e.preventDefault();slot.classList.remove("over");moveTo(e.dataTransfer.getData("text/plain"),i)});$("court").append(slot)}
  renderStickers();renderManage();
 }
-function sticker(name,key){let el=document.createElement("div");el.className="sticker";el.textContent=name;el.draggable=true;el.dataset.key=key;el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",key);e.dataTransfer.effectAllowed="move"});return el}
+function sticker(name,key){
+ let el=document.createElement("div");el.className="sticker";el.textContent=name;el.draggable=true;el.dataset.key=key;
+ // Mouse drag support
+ el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",key);e.dataTransfer.effectAllowed="move"});
+ // Touch / pen / mouse pointer drag support for tablets
+ el.addEventListener("pointerdown",e=>{
+   if(e.pointerType==="mouse" && e.button!==0)return;
+   e.preventDefault();
+   const startX=e.clientX,startY=e.clientY,rect=el.getBoundingClientRect();
+   const ghost=el.cloneNode(true);ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;z-index:99999;opacity:.92;pointer-events:none;transform:scale(1.04);box-shadow:0 8px 22px #15283c55`;
+   document.body.appendChild(ghost);el.setPointerCapture(e.pointerId);
+   let moved=false;
+   const move=ev=>{if(ev.pointerId!==e.pointerId)return;const dx=ev.clientX-startX,dy=ev.clientY-startY;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;ghost.style.left=(rect.left+dx)+"px";ghost.style.top=(rect.top+dy)+"px";};
+   const finish=ev=>{if(ev.pointerId!==e.pointerId)return;el.removeEventListener("pointermove",move);el.removeEventListener("pointerup",finish);el.removeEventListener("pointercancel",cancel);ghost.remove();if(moved){const target=document.elementFromPoint(ev.clientX,ev.clientY);const slot=target&&target.closest(".slot");const pool=target&&target.closest("#pool");if(slot)moveTo(key,Number(slot.dataset.slot));else if(pool){Object.keys(placements).forEach(k=>{if(String(placements[k])===String(key))delete placements[k]});renderStickers();save();}}};
+   const cancel=ev=>{if(ev.pointerId!==e.pointerId)return;el.removeEventListener("pointermove",move);el.removeEventListener("pointerup",finish);el.removeEventListener("pointercancel",cancel);ghost.remove();};
+   el.addEventListener("pointermove",move);el.addEventListener("pointerup",finish);el.addEventListener("pointercancel",cancel);
+ });
+ return el;
+}
 function renderStickers(){
  document.querySelectorAll(".slot").forEach(s=>s.innerHTML="");$("pool").innerHTML="";
  let assigned=new Set(Object.values(placements).map(String));
