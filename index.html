@@ -23,7 +23,7 @@ input{width:100%;padding:10px;border:1px solid #d6dfeb;border-radius:8px;font-si
 aside{background:white;border-radius:14px;padding:14px;box-shadow:0 4px 20px #20344b10;min-height:300px}
 aside h2{font-size:18px;margin:0 0 8px}.small{font-size:12px;color:#66758a;line-height:1.5}
 .pool{display:flex;flex-wrap:wrap;gap:7px;padding:8px 3px;min-height:100px;border:1px dashed #c7d2e1;border-radius:10px;margin-top:8px}
-.pool .sticker{min-width:0;width:fit-content;flex:0 1 auto;max-width:100%;height:auto;padding:7px 10px;font-size:13px;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+.pool > .sticker{display:block !important;min-width:0 !important;width:120px !important;max-width:100% !important;flex:0 1 120px !important;height:auto !important;padding:7px 10px !important;font-size:13px !important;line-height:1.25 !important;white-space:normal !important;overflow-wrap:anywhere !important;word-break:normal !important;box-sizing:border-box !important}
 .pool-label{margin-top:15px;font-weight:700}.manage{margin-top:14px;border-top:1px solid #e5ebf3;padding-top:12px}
 #manageList{display:flex;flex-direction:column;gap:6px;max-height:250px;overflow:auto;margin-top:8px}
 .manage-row{display:flex;gap:5px;align-items:center}.manage-row input{padding:7px;font-size:13px}.manage-row button{padding:6px 8px}
@@ -77,7 +77,7 @@ function sticker(name,key){
    const ghost=el.cloneNode(true);
    const cs=getComputedStyle(el);
    // Preserve the exact rendered sticker dimensions and typography while dragging.
-   ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;min-width:${cs.minWidth};max-width:${cs.maxWidth};box-sizing:${cs.boxSizing};font-size:${cs.fontSize};font-family:${cs.fontFamily};font-weight:${cs.fontWeight};line-height:${cs.lineHeight};padding:${cs.padding};border:${cs.border};border-radius:${cs.borderRadius};white-space:${cs.whiteSpace};overflow-wrap:${cs.overflowWrap};z-index:99999;opacity:.92;pointer-events:none;transform:none;box-shadow:0 8px 22px #15283c55`;
+   ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;min-width:0;max-width:none;box-sizing:${cs.boxSizing};font-size:${cs.fontSize};font-family:${cs.fontFamily};font-weight:${cs.fontWeight};line-height:${cs.lineHeight};padding:${cs.padding};border:${cs.border};border-radius:${cs.borderRadius};white-space:${cs.whiteSpace};overflow-wrap:${cs.overflowWrap};z-index:99999;opacity:.92;pointer-events:none;transform:none;box-shadow:0 8px 22px #15283c55`;
    document.body.appendChild(ghost);el.setPointerCapture(e.pointerId);
    let moved=false;
    const move=ev=>{if(ev.pointerId!==e.pointerId)return;const dx=ev.clientX-startX,dy=ev.clientY-startY;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;ghost.style.left=(rect.left+dx)+"px";ghost.style.top=(rect.top+dy)+"px";};
@@ -87,12 +87,36 @@ function sticker(name,key){
  });
  return el;
 }
+function applyPoolStickerSize(tag){
+ // 대기 명단에 들어간 이름표는 코트에서의 크기/스타일을 상속하지 않고 고정 크기를 사용
+ tag.style.setProperty('display','block','important');
+ tag.style.setProperty('width','120px','important');
+ tag.style.setProperty('min-width','0','important');
+ tag.style.setProperty('max-width','100%','important');
+ tag.style.setProperty('flex','0 1 120px','important');
+ tag.style.setProperty('height','auto','important');
+ tag.style.setProperty('box-sizing','border-box','important');
+ tag.style.setProperty('padding','7px 10px','important');
+ tag.style.setProperty('font-size','13px','important');
+ tag.style.setProperty('line-height','1.25','important');
+ tag.style.setProperty('white-space','normal','important');
+ tag.style.setProperty('overflow-wrap','anywhere','important');
+ tag.style.setProperty('word-break','normal','important');
+}
 function renderStickers(){
- document.querySelectorAll(".slot").forEach(s=>s.innerHTML="");$("pool").innerHTML="";
- let assigned=new Set(Object.values(placements).map(String));
- students.forEach((name,index)=>{let key=String(index),where=Object.keys(placements).find(k=>String(placements[k])===key);let tag=sticker(name,key);
- if(where!==undefined){let slot=document.querySelector(`[data-slot="${where}"]`);if(slot)slot.append(tag);else $("pool").append(tag)}else $("pool").append(tag)});
- $("pool").ondragover=e=>{e.preventDefault();$("pool").classList.add("over")};$("pool").ondragleave=()=>$("pool").classList.remove("over");$("pool").ondrop=e=>{e.preventDefault();$("pool").classList.remove("over");let key=e.dataTransfer.getData("text/plain");Object.keys(placements).forEach(k=>{if(String(placements[k])===key)delete placements[k]});renderStickers();save()};
+ document.querySelectorAll(".slot").forEach(s=>s.innerHTML="");
+ const pool=$("pool"); pool.innerHTML="";
+ students.forEach((name,index)=>{
+   let key=String(index),where=Object.keys(placements).find(k=>String(placements[k])===key);
+   let tag=sticker(name,key);
+   if(where!==undefined){
+     let slot=document.querySelector(`[data-slot="${where}"]`);
+     if(slot)slot.append(tag);else {pool.append(tag);applyPoolStickerSize(tag);}
+   }else {pool.append(tag);applyPoolStickerSize(tag);}
+ });
+ pool.ondragover=e=>{e.preventDefault();pool.classList.add("over")};
+ pool.ondragleave=()=>pool.classList.remove("over");
+ pool.ondrop=e=>{e.preventDefault();pool.classList.remove("over");let key=e.dataTransfer.getData("text/plain");Object.keys(placements).forEach(k=>{if(String(placements[k])===key)delete placements[k]});renderStickers();save()};
 }
 function moveTo(key,slot){let old=Object.keys(placements).find(k=>String(placements[k])===String(key));let occupant=placements[slot];if(old!==undefined)delete placements[old];if(occupant!==undefined&&String(occupant)!==String(key)){if(old!==undefined)placements[old]=occupant;else delete placements[slot]}placements[slot]=Number(key);renderStickers();save()}
 function renderManage(){let box=$("manageList");box.innerHTML="";students.forEach((name,i)=>{let row=document.createElement("div");row.className="manage-row";let inp=document.createElement("input");inp.value=name;inp.setAttribute("aria-label",`학생 ${i+1} 이름`);inp.onchange=()=>{students[i]=inp.value.trim()||`학생 ${i+1}`;renderStickers();save()};let del=document.createElement("button");del.textContent="삭제";del.className="danger";del.onclick=()=>{if(!confirm(`${name} 학생을 명단에서 삭제할까요?`))return;students.splice(i,1);let next={};Object.entries(placements).forEach(([slot,idx])=>{idx=Number(idx);if(idx<i)next[slot]=idx;else if(idx>i)next[slot]=idx-1});placements=next;render();save()};row.append(inp,del);box.append(row)})}
