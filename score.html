@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>배구 경기 점수</title>
+<style>
+:root{--a:#f5a623;--a2:#fff3d6;--b:#3b82f6;--b2:#e0ecff;--ink:#23324a;--mute:#6b7a90;--ok:#16a34a;--bad:#e11d48}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo",Arial,sans-serif;
+ background:radial-gradient(circle at 10% 0%,#ffe7c2 0,transparent 40%),radial-gradient(circle at 90% 10%,#cfe0ff 0,transparent 40%),linear-gradient(180deg,#f7f9fd,#eaf0f9);background-attachment:fixed}
+.wrap{max-width:1240px;margin:auto;padding:18px 16px 60px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.back{text-decoration:none;background:#fff;color:var(--ink);padding:10px 16px;border-radius:12px;font-weight:700;box-shadow:0 2px 8px #1b2f4a14}
+.datebox{margin-left:auto;display:flex;align-items:center;gap:8px;background:#fff;padding:8px 14px;border-radius:12px;box-shadow:0 2px 8px #1b2f4a14;font-weight:700}
+.datebox input{border:1px solid #d4deec;border-radius:8px;padding:7px 10px;font-size:17px;font-family:inherit;color:var(--ink)}
+.today{border:0;background:#eef3fb;color:var(--ink);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
+h1{text-align:center;font-size:clamp(20px,3vw,28px);font-weight:600;color:#4a5a73;margin:22px 0 4px;letter-spacing:1px}
+.vs{display:flex;align-items:center;justify-content:center;gap:14px;font-size:clamp(28px,6vw,52px);font-weight:700;margin:6px 0 18px}
+.vs input{font:inherit;width:3.6em;text-align:center;border:0;border-bottom:3px dashed #c3cfe0;background:transparent;color:inherit;padding:0 2px;border-radius:0}
+.vs input:focus{outline:0;border-bottom-color:#7c8ba3}
+.vs .ta{color:#d98a07}.vs .tb{color:#2563eb}.vs span{font-weight:400;color:#8896ab;font-size:.7em}
+.board{display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,36px);background:#fff;border-radius:28px;padding:22px 12px;box-shadow:0 10px 30px #1b2f4a18}
+.side{display:flex;align-items:center;gap:10px}
+.num{font-size:clamp(64px,13vw,120px);font-weight:800;min-width:1.1em;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.side.a .num{color:#d98a07}.side.b .num{color:#2563eb}
+.col{display:flex;flex-direction:column;gap:8px}
+.sb{width:52px;height:46px;border:0;border-radius:12px;font-size:26px;font-weight:800;cursor:pointer;color:#fff;transition:transform .08s}
+.sb:active{transform:scale(.92)}
+.sb.p{background:var(--ok)}.sb.m{background:#94a3b8}
+.colon{font-size:clamp(36px,7vw,64px);font-weight:800;color:#9aa8bd}
+.teams{display:grid;grid-template-columns:minmax(0,400px) minmax(0,400px) 230px;justify-content:center;gap:14px;margin-top:24px;align-items:start}
+@media(max-width:1000px){.teams{grid-template-columns:1fr 1fr}.card.flow{grid-column:1/-1}}
+@media(max-width:700px){.teams{grid-template-columns:1fr}}
+.card.flow{--c:#8b5cf6;padding:12px 8px 10px;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+.card.flow h2{font-size:15px;justify-content:center;margin:0 0 4px}
+.card.flow svg{width:100%;height:auto;display:block}
+.fh{font-size:11px;font-weight:800}
+.card{background:#fff;border-radius:22px;padding:16px 14px 18px;box-shadow:0 8px 24px #1b2f4a14;border-top:8px solid var(--c)}
+.card.a{--c:var(--a)}.card.b{--c:var(--b)}
+.card h2{margin:0 0 10px;font-size:22px;display:flex;align-items:center;gap:8px}
+.chip{padding:2px 12px;border-radius:8px;background:var(--bg)}
+.card.a .chip{--bg:#fff176}.card.b .chip{--bg:#c7dcff}
+table{width:100%;border-collapse:separate;border-spacing:0 6px}
+th{font-size:12px;color:var(--mute);font-weight:700;padding:4px 2px;text-align:center}
+td{text-align:center;padding:0 2px;font-size:20px}
+td.nm{text-align:left;font-weight:700;font-size:17px;padding-left:6px;white-space:nowrap}
+.cnt{width:46px;height:42px;border:2px solid #e3eaf5;background:#f8fafd;border-radius:12px;font-size:20px;font-weight:800;color:var(--ink);cursor:pointer;font-family:inherit;transition:transform .08s,background .15s}
+.cnt:hover{background:#eef4ff}.cnt:active{transform:scale(.9)}
+.cnt.try{border-color:#bcd2f7}.cnt.ace{border-color:#a7e3bd;color:#15803d}.cnt.fail{border-color:#f5b5c3;color:var(--bad)}
+.undo{border:0;background:#fff1f3;color:var(--bad);font-weight:800;border-radius:12px;height:42px;width:36px;padding:0;cursor:pointer;font-size:18px;white-space:nowrap}
+.undo:disabled{opacity:.3;cursor:default}
+.undo:not(:disabled):active{transform:scale(.92)}
+.del{border:0;background:transparent;color:#b6c0cf;font-size:20px;cursor:pointer;padding:4px}
+.del:hover{color:var(--bad)}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1;padding:11px 12px;border:1px solid #d4deec;border-radius:12px;font-size:16px;font-family:inherit}
+.add button{border:0;border-radius:12px;padding:0 18px;font-weight:800;font-size:15px;color:#fff;background:var(--c);cursor:pointer}
+.empty{text-align:center;color:var(--mute);padding:14px;font-size:15px}
+.pool{margin-top:18px;background:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 6px 18px #1b2f4a12;display:none}
+.pool h3{margin:0 0 8px;font-size:15px;color:var(--mute)}
+.pchip{display:inline-flex;align-items:center;gap:4px;background:#f1f5fb;border-radius:20px;padding:4px 4px 4px 12px;margin:3px 4px 3px 0;font-weight:700}
+.pchip button{border:0;border-radius:14px;padding:5px 10px;font-weight:800;color:#fff;cursor:pointer}
+.pchip .ba{background:var(--a)}.pchip .bb{background:var(--b)}
+.foot{display:flex;justify-content:center;gap:10px;margin-top:26px;flex-wrap:wrap}
+.foot button{border:0;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer;background:#fff;color:var(--ink);box-shadow:0 2px 8px #1b2f4a14;font-size:15px}
+.foot .xls{background:#16a34a;color:#fff}
+.foot .danger{color:var(--bad)}
+.saved{text-align:center;color:var(--ok);font-size:13px;margin-top:10px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="index.html">← 코트 이름표</a>
+    <div class="datebox">📅 경기 날짜
+      <input type="date" id="date">
+      <button class="today" id="todayBtn">오늘</button>
+    </div>
+  </div>
+
+  <h1>배구 경기 점수</h1>
+  <div class="vs">
+    <input class="ta" id="nameA" value="A팀" aria-label="A팀 이름"><span>vs</span><input class="tb" id="nameB" value="B팀" aria-label="B팀 이름">
+  </div>
+
+  <div class="board">
+    <div class="side a"><div class="col"><button class="sb p" data-s="a" data-d="1">+</button><button class="sb m" data-s="a" data-d="-1">−</button></div><div class="num" id="scoreA">0</div></div>
+    <div class="colon">:</div>
+    <div class="side b"><div class="num" id="scoreB">0</div><div class="col"><button class="sb p" data-s="b" data-d="1">+</button><button class="sb m" data-s="b" data-d="-1">−</button></div></div>
+  </div>
+
+  <div class="teams">
+    <section class="card a" id="cardA"></section>
+    <section class="card b" id="cardB"></section>
+    <section class="card flow" id="flow"></section>
+  </div>
+
+  <div class="pool" id="pool"></div>
+
+  <div class="foot">
+    <button id="resetBtn" class="danger">이 날짜 기록 초기화</button>
+    <button id="printBtn">인쇄</button>
+    <button id="xlsBtn" class="xls">📗 엑셀 파일로 만들기</button>
+  </div>
+  <div class="saved" id="saved"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<datalist id="roster"></datalist>
+
+<script>
+const KEY="volleyScoreRecords_v1";
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+let all={}, cur=null, date="";
+
+const blank=()=>({a:{name:"A팀",score:0,players:[]},b:{name:"B팀",score:0,players:[]},log:[]});
+function loadAll(){try{all=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){all={}}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(all));$("saved").textContent="자동 저장됨 ✓"}catch(e){$("saved").textContent="저장할 수 없는 환경입니다"}}
+var setDate=function(d){date=d;$("date").value=d;cur=all[d]||(all[d]=blank());if(!cur.log)cur.log=[];render()};
+
+// 코트 이름표 페이지에서 저장한 학생 명단을 이름 추천으로 사용
+// index.html(코트 이름표)에서 저장한 명단 읽기: 왼쪽 코트(0~8칸)=A팀, 오른쪽 코트(9~17칸)=B팀
+function readCourt(){
+  try{const r=JSON.parse(localStorage.getItem("volleyMagnetBoard_v1")||"null");
+    if(!r||!Array.isArray(r.students))return null;
+    const pl=r.placements||{},A=[],B=[],placed=new Set();
+    Object.keys(pl).map(Number).sort((x,y)=>x-y).forEach(slot=>{
+      const n=r.students[pl[slot]];if(!n)return;placed.add(pl[slot]);(slot<9?A:B).push(n)});
+    const rest=r.students.filter((n,i)=>!placed.has(i));
+    return {A,B,rest,all:r.students};
+  }catch(e){return null}
+}
+function loadRoster(){
+  const c=readCourt();if(!c)return;
+  $("roster").innerHTML=c.all.map(n=>`<option value="${esc(n)}">`).join("");
+  let changed=false;
+  [["a",c.A],["b",c.B]].forEach(([k,names])=>names.forEach(n=>{
+    const has=cur.a.players.concat(cur.b.players).some(p=>p.name===n);
+    if(!has){cur[k].players.push({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});changed=true}}));
+  if(changed){persist();render()}
+  // 코트에 배치되지 않은 학생은 A/B 버튼으로 추가
+  const used=new Set(cur.a.players.concat(cur.b.players).map(p=>p.name));
+  const left=c.rest.filter(n=>!used.has(n));
+  const pool=$("pool");
+  if(left.length){pool.style.display="block";
+    pool.innerHTML="<h3>대기 선수 (코트에 배치되지 않음) — 팀을 눌러 추가</h3>"+left.map(n=>`<span class="pchip">${esc(n)}<button class="ba" data-padd="a" data-n="${esc(n)}">A</button><button class="bb" data-padd="b" data-n="${esc(n)}">B</button></span>`).join("");
+  }else{pool.style.display="none";pool.innerHTML=""}
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function teamHTML(k){
+  const t=cur[k],other=k==="a"?"A":"B";
+  let rows=t.players.map(p=>`
+   <tr>
+    <td class="nm">${esc(p.name)}</td>
+    <td><button class="cnt try"  data-k="${k}" data-id="${p.id}" data-f="att">${p.att}</button></td>
+    <td><button class="cnt ace"  data-k="${k}" data-id="${p.id}" data-f="ace">${p.ace}</button></td>
+    <td><button class="cnt fail" data-k="${k}" data-id="${p.id}" data-f="fail">${p.fail}</button></td>
+    <td><button class="undo" data-k="${k}" data-id="${p.id}" ${p.hist.length?"":"disabled"} title="이 선수의 마지막 입력 취소">↩</button></td>
+    <td><button class="del" data-k="${k}" data-id="${p.id}" title="선수 삭제">✕</button></td>
+   </tr>`).join("");
+  if(!rows)rows=`<tr><td colspan="6" class="empty">아래에서 선수를 추가하세요</td></tr>`;
+  return `<h2><span class="chip">${esc(t.name)}</span></h2>
+   <table><thead><tr><th style="text-align:left;padding-left:6px">선수이름</th><th>서브시도</th><th>서브득점</th><th>서브실패</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table>
+   <div class="add"><input list="roster" placeholder="선수 이름 입력" data-add="${k}" maxlength="12"><button data-addbtn="${k}">+ 추가</button></div>`;
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  $("nameA").value=cur.a.name;$("nameB").value=cur.b.name;
+  $("scoreA").textContent=cur.a.score;$("scoreB").textContent=cur.b.score;
+  $("cardA").innerHTML=teamHTML("a");$("cardB").innerHTML=teamHTML("b");
+  drawFlow();
+}
+// 점수 흐름도: 득점 순서대로 각 팀 번호에 동그라미를 치고 화살표로 잇는다
+function drawFlow(){
+  // 손으로 그리던 방식: 득점한 팀의 번호만 적고, 팀이 바뀌면 화살표로 잇는다.
+  // 새 득점은 마지막 줄의 비어 있는 칸에 쓰고, 그 칸이 이미 찼으면 다음 줄로 내려간다.
+  const log=cur.log||[],cnt={a:0,b:0},used={a:{},b:{}},pts=[];let row=0;
+  log.forEach((k,i)=>{cnt[k]++;if(i>0&&used[k][row])row++;used[k][row]=1;pts.push({k,n:cnt[k],r:row})});
+  const rows=Math.max(6,pts.length?row+1:0),RH=19,top=40,W=200,xa=52,xb=148,H=top+rows*RH+6;
+  const x=k=>k==="a"?xa:xb,y=r=>top+r*RH+RH/2;
+  const CA="#d98a07",CB="#2563eb";
+  let g=`<defs><marker id="ar" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0L7,3.5L0,7z" fill="#16a34a"/></marker></defs>`;
+  g+=`<text class="fh" x="${xa}" y="14" text-anchor="middle" fill="${CA}">${esc(cur.a.name)}</text><text class="fh" x="${xb}" y="14" text-anchor="middle" fill="${CB}">${esc(cur.b.name)}</text>`;
+  g+=`<text class="fh" x="${xa}" y="30" text-anchor="middle" fill="${CA}">${cur.a.score}</text><text class="fh" x="${xb}" y="30" text-anchor="middle" fill="${CB}">${cur.b.score}</text>`;
+  for(let i=1;i<pts.length;i++){
+    const p=pts[i-1],q=pts[i];if(p.k===q.k)continue;
+    let x1=x(p.k),y1=y(p.r),x2=x(q.k),y2=y(q.r);
+    const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1;
+    x1+=dx/l*11;y1+=dy/l*11;x2-=dx/l*12;y2-=dy/l*12;
+    g+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#16a34a" stroke-width="1.5" marker-end="url(#ar)"/>`;
+  }
+  pts.forEach(p=>{
+    const c=p.k==="a"?CA:CB;
+    if(p.k==="b")g+=`<circle cx="${xb}" cy="${y(p.r)}" r="8.5" fill="#fff" stroke="${c}" stroke-width="1.5"/>`;
+    g+=`<text x="${x(p.k)}" y="${y(p.r)+3.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${c}">${p.n}</text>`;
+  });
+  $("flow").innerHTML=`<h2>점수 흐름도</h2><svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+function addPlayer(k){
+  const inp=document.querySelector(`[data-add="${k}"]`);const n=inp.value.trim();if(!n)return inp.focus();
+  cur[k].players.push({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});persist();render();
+  document.querySelector(`[data-add="${k}"]`).focus();
+}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.s){const k=t.dataset.s,s=cur[k];
+    if(t.dataset.d==="1"){s.score++;cur.log.push(k)}
+    else if(s.score>0){s.score--;const i=cur.log.lastIndexOf(k);if(i>=0)cur.log.splice(i,1)}
+    persist();render();return}
+  if(t.dataset.padd){cur[t.dataset.padd].players.push({id:uid(),name:t.dataset.n,att:0,ace:0,fail:0,hist:[]});persist();render();loadRoster();return}
+  if(t.dataset.addbtn){addPlayer(t.dataset.addbtn);return}
+  const p=t.dataset.id&&cur[t.dataset.k].players.find(x=>x.id===t.dataset.id);if(!p)return;
+  if(t.dataset.f){p[t.dataset.f]++;p.hist.push(t.dataset.f);persist();render()}
+  else if(t.classList.contains("undo")){const f=p.hist.pop();if(f)p[f]=Math.max(0,p[f]-1);persist();render()}
+  else if(t.classList.contains("del")){if(confirm(`${p.name} 선수를 삭제할까요?`)){const L=cur[t.dataset.k].players;L.splice(L.indexOf(p),1);persist();render()}}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.add)addPlayer(e.target.dataset.add)});
+$("nameA").oninput=e=>{cur.a.name=e.target.value||"A팀";persist();$("cardA").innerHTML=teamHTML("a")};
+$("nameB").oninput=e=>{cur.b.name=e.target.value||"B팀";persist();$("cardB").innerHTML=teamHTML("b")};
+$("date").onchange=e=>{if(e.target.value)setDate(e.target.value)};
+$("todayBtn").onclick=()=>setDate(todayStr());
+$("resetBtn").onclick=()=>{if(confirm(`${date} 기록을 모두 지울까요?`)){all[date]=blank();cur=all[date];persist();render()}};
+$("printBtn").onclick=()=>window.print();
+// 엑셀(.xlsx) 내보내기 (라이브러리를 못 불러오면 엑셀에서 열리는 CSV로 대체)
+function exportExcel(){
+  const rows=[["배구 경기 기록"],["날짜",date],[],["팀","팀 점수"],[cur.a.name,cur.a.score],[cur.b.name,cur.b.score],[],["팀","선수이름","서브시도","서브득점","서브실패"]];
+  [["a",cur.a],["b",cur.b]].forEach(([k,t])=>{
+    t.players.forEach(p=>rows.push([t.name,p.name,p.att,p.ace,p.fail]));
+    const sum=f=>t.players.reduce((x,p)=>x+p[f],0);
+    rows.push([t.name,"합계",sum("att"),sum("ace"),sum("fail")]);
+  });
+  const fname=`배구기록_${date}`;
+  if(window.XLSX){
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"]=[{wch:12},{wch:14},{wch:10},{wch:10},{wch:10}];
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"배구기록");
+    XLSX.writeFile(wb,fname+".xlsx");
+  }else{
+    const q=v=>`"${String(v).replace(/"/g,'""')}"`;
+    const csv="\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    a.download=fname+".csv";a.click();
+    alert("엑셀 라이브러리를 불러오지 못해(인터넷 필요) 엑셀에서 열 수 있는 CSV 파일로 저장했습니다.");
+  }
+}
+$("xlsBtn").onclick=exportExcel;
+
+
+loadAll();setDate(todayStr());loadRoster();
+const origSet=setDate;setDate=function(d){origSet(d);loadRoster()};
+window.addEventListener("focus",loadRoster);window.addEventListener("storage",loadRoster);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadRoster()});
+</script>
+</body>
+</html>
