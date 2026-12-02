@@ -31,6 +31,13 @@ body{
 .datebox{margin-left:auto;display:flex;align-items:center;gap:8px;padding:8px 14px}
 .datebox input{border:2px solid var(--line);border-radius:4px;padding:7px 10px;font-size:17px;font-family:inherit;color:var(--ink);background:#fff}
 .today{border:2px solid var(--line);background:var(--ok);color:var(--ink);border-radius:4px;padding:8px 12px;font-weight:900;cursor:pointer;box-shadow:2px 2px 0 var(--line)}
+.setbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.setbar .lbl{font-weight:1000;font-size:15px;margin-right:2px}
+.setbtn{border:3px solid var(--line);background:var(--paper);color:var(--ink);border-radius:5px;padding:9px 16px;font-family:inherit;font-weight:1000;font-size:16px;cursor:pointer;box-shadow:3px 3px 0 var(--line);transition:transform .08s;transform:skew(-4deg)}
+.setbtn:hover{background:#fff0b7}
+.setbtn:active{transform:skew(-4deg) translate(3px,3px);box-shadow:0 0 var(--line)}
+.setbtn.on{background:var(--a);color:#fff;text-shadow:1px 1px 0 var(--line)}
+@media(max-width:700px){.setbar{justify-content:center}}
 h1{
   text-align:center;font-size:clamp(24px,4vw,42px);font-weight:1000;
   color:var(--ink);margin:28px 0 4px;letter-spacing:1px;
@@ -103,7 +110,7 @@ td.nm{text-align:left;font-weight:900;font-size:17px;padding-left:6px;white-spac
 .saved{text-align:center;color:#286100;font-size:13px;font-weight:900;margin-top:14px;min-height:18px}
 @media print{
   body{background:#fff;background-image:none}
-  .back,.today,.sb,.foot,.add,.del,.undo{display:none!important}
+  .back,.today,.sb,.foot,.add,.del,.undo,.setbar{display:none!important}
   .wrap{max-width:none;padding:0}
   .board,.card,.pool{box-shadow:none}
 }
@@ -118,8 +125,16 @@ td.nm{text-align:left;font-weight:900;font-size:17px;padding-left:6px;white-spac
       <button class="today" id="todayBtn">오늘</button>
     </div>
   </div>
+  <div class="setbar" id="setbar">
+    <span class="lbl">🏐 세트</span>
+    <button class="setbtn" data-set="1">1세트</button>
+    <button class="setbtn" data-set="2">2세트</button>
+    <button class="setbtn" data-set="3">3세트</button>
+    <button class="setbtn" data-set="4">4세트</button>
+    <button class="setbtn" data-set="5">5세트</button>
+  </div>
 
-  <h1>배구 경기 점수</h1>
+  <h1 id="title">배구 경기 점수</h1>
   <div class="vs">
     <input class="ta" id="nameA" value="A팀" aria-label="A팀 이름"><span>vs</span><input class="tb" id="nameB" value="B팀" aria-label="B팀 이름">
   </div>
@@ -154,12 +169,14 @@ const KEY="volleyScoreRecords_v1";
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0");
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-let all={}, cur=null, date="";
+let all={}, cur=null, date="", setNo=1;
+// 1세트는 예전 기록(날짜 키)을 그대로 사용하고, 2~5세트는 "날짜#세트번호" 키로 저장
+const recKey=(d,s)=>s===1?d:`${d}#${s}`;
 
 const blank=()=>({a:{name:"A팀",score:0,players:[]},b:{name:"B팀",score:0,players:[]},log:[]});
 function loadAll(){try{all=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){all={}}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(all));$("saved").textContent="자동 저장됨 ✓"}catch(e){$("saved").textContent="저장할 수 없는 환경입니다"}}
-var setDate=function(d){date=d;$("date").value=d;cur=all[d]||(all[d]=blank());if(!cur.log)cur.log=[];render()};
+var setDate=function(d){date=d;$("date").value=d;const k=recKey(d,setNo);cur=all[k]||(all[k]=blank());if(!cur.log)cur.log=[];render()};
 
 // 코트 이름표 페이지에서 저장한 학생 명단을 이름 추천으로 사용
 // index.html(코트 이름표)에서 저장한 명단 읽기: 왼쪽 코트(0~8칸)=A팀, 오른쪽 코트(9~17칸)=B팀
@@ -167,8 +184,20 @@ function readCourt(){
   try{const r=JSON.parse(localStorage.getItem("volleyMagnetBoard_v1")||"null");
     if(!r||!Array.isArray(r.students))return null;
     const pl=r.placements||{},A=[],B=[],placed=new Set();
-    Object.keys(pl).map(Number).sort((x,y)=>x-y).forEach(slot=>{
-      const n=r.students[pl[slot]];if(!n)return;placed.add(pl[slot]);(slot<9?A:B).push(n)});
+    // 코트 화면의 실제 번호 배치 순서(1번부터 9번까지)로 정렬
+    const blueNumber=[8,7,6,1,9,5,2,3,4];
+    const redNumber =[4,3,2,5,9,1,6,7,8];
+    const placedRows=Object.keys(pl).map(Number).map(slot=>({
+      slot, idx:Number(pl[slot]), number:slot<9?blueNumber[slot]:redNumber[slot-9]
+    })).filter(x=>Number.isInteger(x.idx)&&r.students[x.idx]);
+    placedRows.sort((x,y)=>{
+      if((x.slot<9)!==(y.slot<9))return x.slot<9?-1:1;
+      return x.number-y.number;
+    });
+    placedRows.forEach(x=>{
+      placed.add(x.idx);
+      (x.slot<9?A:B).push(r.students[x.idx]);
+    });
     const rest=r.students.filter((n,i)=>!placed.has(i));
     return {A,B,rest,all:r.students};
   }catch(e){return null}
@@ -177,9 +206,21 @@ function loadRoster(){
   const c=readCourt();if(!c)return;
   $("roster").innerHTML=c.all.map(n=>`<option value="${esc(n)}">`).join("");
   let changed=false;
-  [["a",c.A],["b",c.B]].forEach(([k,names])=>names.forEach(n=>{
-    const has=cur.a.players.concat(cur.b.players).some(p=>p.name===n);
-    if(!has){cur[k].players.push({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});changed=true}}));
+  [["a",c.A],["b",c.B]].forEach(([k,names])=>{
+    names.forEach(n=>{
+      const has=cur.a.players.concat(cur.b.players).some(p=>p.name===n);
+      if(!has){cur[k].players.push({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});changed=true}
+    });
+    // 기존 기록이 있는 선수도 코트 번호 순으로 재배치하고,
+    // 코트에 없는 수동 추가 선수는 기존 순서대로 뒤에 유지
+    const ordered=names.map(n=>cur[k].players.find(p=>p.name===n)).filter(Boolean);
+    const courtNames=new Set(names);
+    const others=cur[k].players.filter(p=>!courtNames.has(p.name));
+    const next=[...ordered,...others];
+    if(next.some((p,i)=>cur[k].players[i]!==p)){
+      cur[k].players=next;changed=true;
+    }
+  });
   if(changed){persist();render()}
   // 코트에 배치되지 않은 학생은 A/B 버튼으로 추가
   const used=new Set(cur.a.players.concat(cur.b.players).map(p=>p.name));
@@ -210,6 +251,8 @@ function teamHTML(k){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 function render(){
+  document.querySelectorAll(".setbtn").forEach(b=>b.classList.toggle("on",Number(b.dataset.set)===setNo));
+  $("title").textContent=`배구 경기 점수 · ${setNo}세트`;
   $("nameA").value=cur.a.name;$("nameB").value=cur.b.name;
   $("scoreA").textContent=cur.a.score;$("scoreB").textContent=cur.b.score;
   $("cardA").innerHTML=teamHTML("a");$("cardB").innerHTML=teamHTML("b");
@@ -249,6 +292,7 @@ function addPlayer(k){
 
 document.addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.set){setNo=Number(t.dataset.set);setDate(date);return}
   if(t.dataset.s){const k=t.dataset.s,s=cur[k];
     if(t.dataset.d==="1"){s.score++;cur.log.push(k)}
     else if(s.score>0){s.score--;const i=cur.log.lastIndexOf(k);if(i>=0)cur.log.splice(i,1)}
@@ -265,17 +309,17 @@ $("nameA").oninput=e=>{cur.a.name=e.target.value||"A팀";persist();$("cardA").in
 $("nameB").oninput=e=>{cur.b.name=e.target.value||"B팀";persist();$("cardB").innerHTML=teamHTML("b")};
 $("date").onchange=e=>{if(e.target.value)setDate(e.target.value)};
 $("todayBtn").onclick=()=>setDate(todayStr());
-$("resetBtn").onclick=()=>{if(confirm(`${date} 기록을 모두 지울까요?`)){all[date]=blank();cur=all[date];persist();render()}};
+$("resetBtn").onclick=()=>{if(confirm(`${date} ${setNo}세트 기록을 모두 지울까요?`)){const k=recKey(date,setNo);all[k]=blank();cur=all[k];persist();render();loadRoster()}};
 $("printBtn").onclick=()=>window.print();
 // 엑셀(.xlsx) 내보내기 (라이브러리를 못 불러오면 엑셀에서 열리는 CSV로 대체)
 function exportExcel(){
-  const rows=[["배구 경기 기록"],["날짜",date],[],["팀","팀 점수"],[cur.a.name,cur.a.score],[cur.b.name,cur.b.score],[],["팀","선수이름","서브시도","서브득점","서브실패"]];
+  const rows=[["배구 경기 기록"],["날짜",date],["세트",`${setNo}세트`],[],["팀","팀 점수"],[cur.a.name,cur.a.score],[cur.b.name,cur.b.score],[],["팀","선수이름","서브시도","서브득점","서브실패"]];
   [["a",cur.a],["b",cur.b]].forEach(([k,t])=>{
     t.players.forEach(p=>rows.push([t.name,p.name,p.att,p.ace,p.fail]));
     const sum=f=>t.players.reduce((x,p)=>x+p[f],0);
     rows.push([t.name,"합계",sum("att"),sum("ace"),sum("fail")]);
   });
-  const fname=`배구기록_${date}`;
+  const fname=`배구기록_${date}_${setNo}세트`;
   if(window.XLSX){
     const ws=XLSX.utils.aoa_to_sheet(rows);
     ws["!cols"]=[{wch:12},{wch:14},{wch:10},{wch:10},{wch:10}];

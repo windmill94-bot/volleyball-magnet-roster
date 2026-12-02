@@ -18,6 +18,8 @@ input{width:100%;padding:10px;border:1px solid #d6dfeb;border-radius:8px;font-si
 .slot.blue{left:3.7%;background:#ffffff12}.slot.red{left:52.5%;background:#ffffff12}
 .slot.r1{top:21.1%}.slot.r2{top:41.6%}.slot.r3{top:62.1%}
 .slot.c1{margin-left:0}.slot.c2{margin-left:14.7%}.slot.c3{margin-left:29.4%}
+.slot-number{position:absolute;top:7px;left:9px;font-size:clamp(13px,1.7vw,22px);font-weight:800;line-height:1;color:#536273;pointer-events:none}
+.slot.red .slot-number{left:auto;right:9px}
 .sticker{background:#fff;border:1px solid #cbd5e1;border-radius:7px;padding:7px 5px;min-width:80%;max-width:95%;text-align:center;font-weight:800;color:#24344b;box-shadow:0 3px 6px #14253b35;cursor:grab;user-select:none;overflow-wrap:anywhere;font-size:clamp(10px,1.25vw,16px)}
 .sticker:active{cursor:grabbing}.sticker{touch-action:none;-webkit-user-select:none;user-select:none}.slot.over,.pool.over{outline:3px solid #f4b942;outline-offset:-4px;background:#fff7d9}
 aside{background:white;border-radius:14px;padding:14px;box-shadow:0 4px 20px #20344b10;min-height:300px}
@@ -64,7 +66,8 @@ function renderSetup(){ $("names").innerHTML="";for(let i=0;i<24;i++){let input=
 function begin(){let vals=[...$("names").querySelectorAll("input")].map(x=>x.value.trim()).filter(Boolean);if(!vals.length){alert("학생 이름을 한 명 이상 입력해 주세요.");return}students=vals;placements={};active=true;$("setup").style.display="none";$("app").style.display="block";render();save()}
 function render(){
  $("court").style.backgroundImage=`url("${courtImg}")`; $("court").innerHTML="";
- for(let i=0;i<18;i++){let side=i<9?"blue":"red",n=i%9,row=Math.floor(n/3),col=n%3;let slot=document.createElement("div");slot.className=`slot ${side} r${row+1} c${col+1}`;slot.dataset.slot=i;slot.addEventListener("dragover",e=>{e.preventDefault();slot.classList.add("over")});slot.addEventListener("dragleave",()=>slot.classList.remove("over"));slot.addEventListener("drop",e=>{e.preventDefault();slot.classList.remove("over");moveTo(e.dataTransfer.getData("text/plain"),i)});$("court").append(slot)}
+ const rotationNumbers=[8,7,6,1,9,5,2,3,4,4,3,2,5,9,1,6,7,8];
+ for(let i=0;i<18;i++){let side=i<9?"blue":"red",n=i%9,row=Math.floor(n/3),col=n%3;let slot=document.createElement("div");slot.className=`slot ${side} r${row+1} c${col+1}`;slot.dataset.slot=i;let number=document.createElement("span");number.className="slot-number";number.textContent=rotationNumbers[i];slot.append(number);slot.addEventListener("dragover",e=>{e.preventDefault();slot.classList.add("over")});slot.addEventListener("dragleave",()=>slot.classList.remove("over"));slot.addEventListener("drop",e=>{e.preventDefault();slot.classList.remove("over");moveTo(e.dataTransfer.getData("text/plain"),i)});$("court").append(slot)}
  renderStickers();renderManage();
 }
 function sticker(name,key){
@@ -106,7 +109,7 @@ function applyPoolStickerSize(tag){
  tag.style.setProperty('word-break','normal','important');
 }
 function renderStickers(){
- document.querySelectorAll(".slot").forEach(s=>s.innerHTML="");
+ document.querySelectorAll(".slot .sticker").forEach(tag=>tag.remove());
  const pool=$("pool"); pool.innerHTML="";
  students.forEach((name,index)=>{
    let key=String(index),where=Object.keys(placements).find(k=>String(placements[k])===key);
