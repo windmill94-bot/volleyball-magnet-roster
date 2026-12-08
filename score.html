@@ -102,6 +102,10 @@ td.nm{text-align:left;font-weight:900;font-size:17px;padding-left:6px;white-spac
 .pchip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:2px solid var(--line);border-radius:4px;padding:4px 4px 4px 12px;margin:3px 4px 3px 0;font-weight:900;box-shadow:2px 2px 0 var(--line)}
 .pchip button{border:2px solid var(--line);border-radius:3px;padding:5px 10px;font-weight:1000;color:var(--ink);cursor:pointer;box-shadow:1px 1px 0 var(--line)}
 .pchip .ba{background:var(--a)}.pchip .bb{background:var(--b)}
+.subtag{display:inline-block;margin-left:6px;padding:1px 6px;font-size:11px;font-weight:1000;border:2px solid var(--line);border-radius:3px;background:#fff0b7;vertical-align:middle;transform:skew(-4deg)}
+.pchip small.from{font-size:11px;color:var(--mute);margin:0 4px}
+.pchip .px{background:#ffd1df;color:#c00040}
+.del{font-weight:1000}
 .foot{display:flex;justify-content:center;gap:12px;margin-top:30px;flex-wrap:wrap}
 .foot button{border:3px solid var(--line);border-radius:5px;padding:11px 18px;font-weight:1000;cursor:pointer;background:var(--paper);color:var(--ink);box-shadow:4px 4px 0 var(--line);font-size:15px}
 .foot button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--line)}
@@ -114,6 +118,15 @@ td.nm{text-align:left;font-weight:900;font-size:17px;padding-left:6px;white-spac
   .wrap{max-width:none;padding:0}
   .board,.card,.pool{box-shadow:none}
 }
+
+.savebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 4px;padding:10px 14px;border:2px solid #1e3a8a;border-radius:12px;background:#eef4ff}
+.savebar .savebtn{font-size:16px;font-weight:800;padding:10px 18px;border-radius:10px;border:2px solid #1e3a8a;background:#2563eb;color:#fff;cursor:pointer}
+.savebar .savebtn:hover{background:#1d4ed8}
+.savebar .st{font-size:13px;font-weight:700;color:#475569}
+.savebar .st.ok{color:#15803d}.savebar .st.warn{color:#b45309}
+.savebar .hint{font-size:12px;color:#64748b;flex-basis:100%}
+.setbtn .ck{display:inline-block;margin-left:4px;font-size:11px;color:#16a34a;font-weight:900}
+@media print{.savebar{display:none}}
 </style>
 </head>
 <body>
@@ -151,6 +164,12 @@ td.nm{text-align:left;font-weight:900;font-size:17px;padding-left:6px;white-spac
     <section class="card flow" id="flow"></section>
   </div>
 
+  <div class="savebar" id="savebar">
+    <button class="savebtn" id="saveSetBtn">💾 1세트 저장</button>
+    <span class="st" id="saveState"></span>
+    <span class="hint" id="saveHint"></span>
+  </div>
+
   <div class="pool" id="pool"></div>
 
   <div class="foot">
@@ -173,18 +192,19 @@ let all={}, cur=null, date="", setNo=1;
 // 1세트는 예전 기록(날짜 키)을 그대로 사용하고, 2~5세트는 "날짜#세트번호" 키로 저장
 const recKey=(d,s)=>s===1?d:`${d}#${s}`;
 
-const blank=()=>({a:{name:"A팀",score:0,players:[]},b:{name:"B팀",score:0,players:[]},log:[]});
+const blank=()=>({a:{name:"A팀",score:0,players:[]},b:{name:"B팀",score:0,players:[]},log:[],out:[]});
 function loadAll(){try{all=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){all={}}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(all));$("saved").textContent="자동 저장됨 ✓"}catch(e){$("saved").textContent="저장할 수 없는 환경입니다"}}
-var setDate=function(d){date=d;$("date").value=d;const k=recKey(d,setNo);cur=all[k]||(all[k]=blank());if(!cur.log)cur.log=[];render()};
+var setDate=function(d){date=d;$("date").value=d;const k=recKey(d,setNo);cur=all[k]||(all[k]=blank());if(!cur.log)cur.log=[];if(!cur.out)cur.out=[];render()};
 
-// 코트 이름표 페이지에서 저장한 학생 명단을 이름 추천으로 사용
-// index.html(코트 이름표)에서 저장한 명단 읽기: 왼쪽 코트(0~8칸)=A팀, 오른쪽 코트(9~17칸)=B팀
+// 코트 이름표(index.html)에서 저장한 명단 읽기
+// 왼쪽 코트(0~8칸)=A팀 선발, 오른쪽 코트(9~17칸)=B팀 선발
+// benchBlue=A팀 후보, benchRed=B팀 후보
+let benchNames=new Set();
 function readCourt(){
   try{const r=JSON.parse(localStorage.getItem("volleyMagnetBoard_v1")||"null");
     if(!r||!Array.isArray(r.students))return null;
     const pl=r.placements||{},A=[],B=[],placed=new Set();
-    // 코트 화면의 실제 번호 배치 순서(1번부터 9번까지)로 정렬
     const blueNumber=[8,7,6,1,9,5,2,3,4];
     const redNumber =[4,3,2,5,9,1,6,7,8];
     const placedRows=Object.keys(pl).map(Number).map(slot=>({
@@ -198,37 +218,81 @@ function readCourt(){
       placed.add(x.idx);
       (x.slot<9?A:B).push(r.students[x.idx]);
     });
+    const benchOf=list=>(Array.isArray(list)?list:[]).map(Number)
+      .filter(i=>Number.isInteger(i)&&r.students[i]&&!placed.has(i));
+    const bA=benchOf(r.benchBlue);
+    const bB=benchOf(r.benchRed).filter(i=>!bA.includes(i));
+    bA.concat(bB).forEach(i=>placed.add(i));
+    const subA=bA.map(i=>r.students[i]),subB=bB.map(i=>r.students[i]);
     const rest=r.students.filter((n,i)=>!placed.has(i));
-    return {A,B,rest,all:r.students};
+    return {A,B,subA,subB,rest,all:r.students};
   }catch(e){return null}
 }
-function loadRoster(){
-  const c=readCourt();if(!c)return;
-  $("roster").innerHTML=c.all.map(n=>`<option value="${esc(n)}">`).join("");
+const newPlayer=n=>({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});
+// 한 세트 기록에 코트 명단(선발+후보)을 채워 넣는다.
+// X를 눌러 대기 명단(rec.out)으로 보낸 선수는 다시 넣지 않는다.
+function syncRecord(rec,c){
+  if(!rec.out)rec.out=[];
+  const outNames=new Set(rec.out.map(p=>p.name));
   let changed=false;
-  [["a",c.A],["b",c.B]].forEach(([k,names])=>{
+  [["a",c.A.concat(c.subA)],["b",c.B.concat(c.subB)]].forEach(([k,names])=>{
     names.forEach(n=>{
-      const has=cur.a.players.concat(cur.b.players).some(p=>p.name===n);
-      if(!has){cur[k].players.push({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});changed=true}
+      if(outNames.has(n))return;
+      const has=rec.a.players.concat(rec.b.players).some(p=>p.name===n);
+      if(!has){rec[k].players.push(newPlayer(n));changed=true}
     });
-    // 기존 기록이 있는 선수도 코트 번호 순으로 재배치하고,
-    // 코트에 없는 수동 추가 선수는 기존 순서대로 뒤에 유지
-    const ordered=names.map(n=>cur[k].players.find(p=>p.name===n)).filter(Boolean);
-    const courtNames=new Set(names);
-    const others=cur[k].players.filter(p=>!courtNames.has(p.name));
+    // 선발(코트 번호 순) → 후보 순으로 정렬, 직접 추가한 선수는 뒤에 유지
+    const ordered=names.map(n=>rec[k].players.find(p=>p.name===n)).filter(Boolean);
+    const set=new Set(names);
+    const others=rec[k].players.filter(p=>!set.has(p.name));
     const next=[...ordered,...others];
-    if(next.some((p,i)=>cur[k].players[i]!==p)){
-      cur[k].players=next;changed=true;
-    }
+    if(next.some((p,i)=>rec[k].players[i]!==p)){rec[k].players=next;changed=true}
   });
-  if(changed){persist();render()}
-  // 코트에 배치되지 않은 학생은 A/B 버튼으로 추가
+  return changed;
+}
+function loadRoster(){
+  const c=readCourt();
+  if(c){
+    benchNames=new Set(c.subA.concat(c.subB));
+    $("roster").innerHTML=c.all.map(n=>`<option value="${esc(n)}">`).join("");
+    // 현재 날짜의 1~5세트 모두에 같은 명단을 자동으로 넣기
+    let changed=false;
+    for(let sn=1;sn<=5;sn++){
+      const key=recKey(date,sn);
+      const rec=all[key]||(all[key]=blank());
+      if(!rec.log)rec.log=[];
+      if(syncRecord(rec,c))changed=true;
+    }
+    if(changed)persist();
+  }
+  render();
+  renderPool(c);
+}
+// 대기 명단: X로 뺀 선수 + 코트·후보 어디에도 없는 학생
+function renderPool(c){
+  if(c===undefined)c=readCourt();
+  if(!cur.out)cur.out=[];
   const used=new Set(cur.a.players.concat(cur.b.players).map(p=>p.name));
-  const left=c.rest.filter(n=>!used.has(n));
+  const outNames=new Set(cur.out.map(p=>p.name));
+  const roster=new Set(c?c.all:[]);
+  const items=cur.out.map(p=>({n:p.name,from:p.from,rec:p.att+p.ace+p.fail>0}));
+  if(c)c.rest.filter(n=>!used.has(n)&&!outNames.has(n)).forEach(n=>items.push({n}));
   const pool=$("pool");
-  if(left.length){pool.style.display="block";
-    pool.innerHTML="<h3>대기 선수 (코트에 배치되지 않음) — 팀을 눌러 추가</h3>"+left.map(n=>`<span class="pchip">${esc(n)}<button class="ba" data-padd="a" data-n="${esc(n)}">A</button><button class="bb" data-padd="b" data-n="${esc(n)}">B</button></span>`).join("");
-  }else{pool.style.display="none";pool.innerHTML=""}
+  if(!items.length){pool.style.display="none";pool.innerHTML="";return}
+  pool.style.display="block";
+  pool.innerHTML=`<h3>대기 명단 (${setNo}세트) — A / B를 누르면 그 팀 명단으로 들어갑니다</h3>`+items.map(it=>{
+    const tag=it.from?`<small class="from ${it.from}">${it.from==="a"?esc(cur.a.name):esc(cur.b.name)}에서 뺌${it.rec?" · 기록 보관":""}</small>`:"";
+    const rm=(it.from&&!roster.has(it.n))?`<button class="px" data-prm="${esc(it.n)}" title="명단에서 완전히 삭제">삭제</button>`:"";
+    return `<span class="pchip">${esc(it.n)}${tag}<button class="ba" data-padd="a" data-n="${esc(it.n)}">A</button><button class="bb" data-padd="b" data-n="${esc(it.n)}">B</button>${rm}</span>`;
+  }).join("");
+}
+// 대기 명단의 선수를 팀으로 (X로 뺐던 선수는 기록을 그대로 되살림)
+function addToTeam(k,n){
+  if(!cur.out)cur.out=[];
+  const i=cur.out.findIndex(p=>p.name===n);
+  let p;
+  if(i>=0){p=cur.out.splice(i,1)[0];delete p.from}else p=newPlayer(n);
+  cur[k].players.push(p);persist();render();renderPool();
 }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
@@ -241,7 +305,7 @@ function teamHTML(k){
     <td><button class="cnt ace"  data-k="${k}" data-id="${p.id}" data-f="ace">${p.ace}</button></td>
     <td><button class="cnt fail" data-k="${k}" data-id="${p.id}" data-f="fail">${p.fail}</button></td>
     <td><button class="undo" data-k="${k}" data-id="${p.id}" ${p.hist.length?"":"disabled"} title="이 선수의 마지막 입력 취소">↩</button></td>
-    <td><button class="del" data-k="${k}" data-id="${p.id}" title="선수 삭제">✕</button></td>
+    <td><button class="del" data-k="${k}" data-id="${p.id}" title="대기 명단으로 보내기">✕</button></td>
    </tr>`).join("");
   if(!rows)rows=`<tr><td colspan="6" class="empty">아래에서 선수를 추가하세요</td></tr>`;
   return `<h2><span class="chip">${esc(t.name)}</span></h2>
@@ -257,6 +321,7 @@ function render(){
   $("scoreA").textContent=cur.a.score;$("scoreB").textContent=cur.b.score;
   $("cardA").innerHTML=teamHTML("a");$("cardB").innerHTML=teamHTML("b");
   drawFlow();
+  if(typeof renderSave==="function")renderSave();
 }
 // 점수 흐름도: 득점 순서대로 각 팀 번호에 동그라미를 치고 화살표로 잇는다
 function drawFlow(){
@@ -286,7 +351,7 @@ function drawFlow(){
 }
 function addPlayer(k){
   const inp=document.querySelector(`[data-add="${k}"]`);const n=inp.value.trim();if(!n)return inp.focus();
-  cur[k].players.push({id:uid(),name:n,att:0,ace:0,fail:0,hist:[]});persist();render();
+  addToTeam(k,n);
   document.querySelector(`[data-add="${k}"]`).focus();
 }
 
@@ -297,12 +362,18 @@ document.addEventListener("click",e=>{
     if(t.dataset.d==="1"){s.score++;cur.log.push(k)}
     else if(s.score>0){s.score--;const i=cur.log.lastIndexOf(k);if(i>=0)cur.log.splice(i,1)}
     persist();render();return}
-  if(t.dataset.padd){cur[t.dataset.padd].players.push({id:uid(),name:t.dataset.n,att:0,ace:0,fail:0,hist:[]});persist();render();loadRoster();return}
+  if(t.dataset.padd){addToTeam(t.dataset.padd,t.dataset.n);return}
+  if(t.dataset.prm){if(confirm(`${t.dataset.prm} 선수를 완전히 삭제할까요? (이 세트 기록도 지워집니다)`)){cur.out=(cur.out||[]).filter(p=>p.name!==t.dataset.prm);persist();renderPool()}return}
   if(t.dataset.addbtn){addPlayer(t.dataset.addbtn);return}
   const p=t.dataset.id&&cur[t.dataset.k].players.find(x=>x.id===t.dataset.id);if(!p)return;
   if(t.dataset.f){p[t.dataset.f]++;p.hist.push(t.dataset.f);persist();render()}
   else if(t.classList.contains("undo")){const f=p.hist.pop();if(f)p[f]=Math.max(0,p[f]-1);persist();render()}
-  else if(t.classList.contains("del")){if(confirm(`${p.name} 선수를 삭제할까요?`)){const L=cur[t.dataset.k].players;L.splice(L.indexOf(p),1);persist();render()}}
+  else if(t.classList.contains("del")){
+    // X: 팀 명단에서 빼서 대기 명단으로 보냄 (기록은 보관)
+    const L=cur[t.dataset.k].players;L.splice(L.indexOf(p),1);
+    p.from=t.dataset.k;if(!cur.out)cur.out=[];cur.out.push(p);
+    persist();render();renderPool();
+  }
 });
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.add)addPlayer(e.target.dataset.add)});
 $("nameA").oninput=e=>{cur.a.name=e.target.value||"A팀";persist();$("cardA").innerHTML=teamHTML("a")};
@@ -334,6 +405,61 @@ function exportExcel(){
   }
 }
 $("xlsBtn").onclick=exportExcel;
+
+// ===== 세트 저장 → 다음 세트에 명단 적용 =====
+// 저장하면 이 세트의 팀 이름, A/B팀 명단(순서 포함), 대기 명단이 다음 세트로 넘어간다.
+// 점수·서브 기록은 넘기지 않는다. 다음 세트에 이미 기록이 있는 선수는 그 기록을 그대로 둔다.
+const hasRec=p=>p.att+p.ace+p.fail>0;
+const lineupSig=r=>JSON.stringify([r.a.name,r.b.name,r.a.players.map(p=>p.name),r.b.players.map(p=>p.name),(r.out||[]).map(p=>p.name+"|"+(p.from||""))]);
+function applyToNext(src,dst){
+  if(!dst.out)dst.out=[];if(!dst.log)dst.log=[];
+  const pool=new Map(),team=new Map();
+  dst.a.players.forEach(p=>{pool.set(p.name,p);team.set(p,"a")});
+  dst.b.players.forEach(p=>{pool.set(p.name,p);team.set(p,"b")});
+  dst.out.forEach(p=>{if(!pool.has(p.name))pool.set(p.name,p)});
+  const take=n=>{const p=pool.get(n);pool.delete(n);return p||newPlayer(n)};
+  dst.a.name=src.a.name;dst.b.name=src.b.name;
+  dst.a.players=src.a.players.map(p=>{const q=take(p.name);delete q.from;return q});
+  dst.b.players=src.b.players.map(p=>{const q=take(p.name);delete q.from;return q});
+  dst.out=(src.out||[]).map(p=>{const q=take(p.name);q.from=p.from;return q});
+  // 다음 세트에만 있던 선수 중 기록이 있는 선수는 지우지 않고 대기 명단에 보관
+  pool.forEach(p=>{if(hasRec(p)){if(!p.from)p.from=team.get(p)||"a";dst.out.push(p)}});
+  dst.inheritedFrom=Date.now();
+}
+function saveSet(){
+  cur.savedAt=Date.now();cur.savedSig=lineupSig(cur);
+  let msg=`${setNo}세트를 저장했습니다.`;
+  if(setNo<5){
+    const nk=recKey(date,setNo+1);
+    const next=all[nk]||(all[nk]=blank());
+    applyToNext(cur,next);
+    persist();
+    setNo=setNo+1;setDate(date);
+    msg+=` 명단을 ${setNo}세트에 적용하고 ${setNo}세트로 이동했습니다.`;
+  }else{persist();renderSave()}
+  $("saved").textContent=msg+" ✓";
+}
+function renderSave(){
+  if(!cur)return;
+  $("saveSetBtn").textContent=setNo<5?`💾 ${setNo}세트 저장 → ${setNo+1}세트에 적용`:`💾 ${setNo}세트 저장 (마지막 세트)`;
+  const st=$("saveState");
+  if(!cur.savedAt){st.className="st";st.textContent="아직 저장하지 않았습니다";}
+  else{
+    const d=new Date(cur.savedAt),tm=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if(cur.savedSig===lineupSig(cur)){st.className="st ok";st.textContent=`저장됨 (${tm})`;}
+    else{st.className="st warn";st.textContent=`저장 후 명단이 바뀌었습니다 — 다시 저장하면 다음 세트에 반영됩니다`;}
+  }
+  $("saveHint").textContent=setNo<5
+    ?`저장하면 팀 이름, A·B팀 명단과 순서, 대기 명단이 ${setNo+1}세트로 넘어갑니다. 점수와 서브 기록은 넘어가지 않습니다.`
+    :"5세트는 마지막 세트라서 이 세트에만 저장됩니다.";
+  document.querySelectorAll(".setbtn").forEach(b=>{
+    const r=all[recKey(date,Number(b.dataset.set))];
+    let ck=b.querySelector(".ck");
+    if(r&&r.savedAt){if(!ck){ck=document.createElement("span");ck.className="ck";b.appendChild(ck)}ck.textContent="✓";b.title="저장된 세트";}
+    else if(ck){ck.remove();b.title="";}
+  });
+}
+$("saveSetBtn").onclick=saveSet;
 
 
 loadAll();setDate(todayStr());loadRoster();
