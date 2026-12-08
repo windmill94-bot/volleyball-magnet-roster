@@ -77,7 +77,7 @@ a.gobtn{display:inline-block;text-decoration:none;border-radius:9px;padding:9px 
 <h2>선수 이름표</h2><div class="small">아래 흰색 이름표를 코트의 원하는 칸으로 끌어 놓으세요. 이미 배치된 이름표도 다시 옮길 수 있어요.</div>
 <div class="pool-label">코트에 배치하지 않은 학생</div><div id="pool" class="pool"></div>
 <div class="manage"><strong>명단 관리</strong><div class="small">이름을 고치거나 학생을 추가·삭제할 수 있습니다.</div><div id="manageList"></div>
-<div style="display:flex;gap:6px;margin-top:8px"><button id="addBtn" class="secondary">＋ 학생 추가</button><button id="doneManage">수정 완료</button></div>
+<div style="display:flex;gap:6px;margin-top:8px"><button id="addBtn" class="secondary">＋ 학생 추가</button><button id="doneManage">수정 완료</button></div></div>
 </aside></div>
 </section>
 </main>
@@ -86,7 +86,34 @@ const courtImg="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABdMAAAQfCAIAAAB3V+
 const $=id=>document.getElementById(id);
 let students=[], placements={}, benchBlue=[], benchRed=[];let active=false;
 function save(){try{localStorage.setItem("volleyMagnetBoard_v1",JSON.stringify({students,placements,benchBlue,benchRed}));$("status").textContent="저장됨 ✓";}catch(e){$("status").textContent="저장할 수 없습니다";}}
-function load(){try{let d=JSON.parse(localStorage.getItem("volleyMagnetBoard_v1")||"null");if(d&&Array.isArray(d.students)){students=d.students;placements=d.placements||{};benchBlue=d.benchBlue||[];benchRed=d.benchRed||[];return true}}catch(e){}return false}
+function load(){try{let d=JSON.parse(localStorage.getItem("volleyMagnetBoard_v1")||"null");if(d&&Array.isArray(d.students)){students=d.students;placements=d.placements||{};benchBlue=d.benchBlue||[];benchRed=d.benchRed||[];normalizeBench();return true}}catch(e){}return false}
+function normalizeBench(){
+ // 저장된 후보 번호를 숫자로 통일하고, 없는 학생·코트에 있는 학생·중복을 정리
+ const onCourt=new Set(Object.values(placements||{}).map(Number));
+ const clean=(list,skip)=>{const out=[];(Array.isArray(list)?list:[]).forEach(v=>{const n=Number(v);if(Number.isInteger(n)&&n>=0&&n<students.length&&!onCourt.has(n)&&!skip.has(n)&&!out.includes(n))out.push(n)});return out};
+ benchBlue=clean(benchBlue,new Set());
+ benchRed=clean(benchRed,new Set(benchBlue));
+}
+function benchBoxHTML(team){
+ const label=team==="blue"?"A팀 후보":"B팀 후보";
+ return '<div class="bench-inner"><div class="bench-head"><span class="bench-label"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h18M4 14h16M6 14v6M18 14v6M6 10V6M18 10V6M5 6h14"/></svg>'+label+'<span class="star">★</span></span><span class="bench-count" id="count-'+team+'">0명</span></div><div class="bench-list" id="list-'+team+'"><div class="bench-empty">이름표를 여기로 끌어 놓으세요</div></div></div>';
+}
+function ensureBench(){
+ // 코트 아래 후보 박스가 없으면 언제든 다시 만들어 붙임
+ const court=$("court");if(!court)return;
+ ["blue","red"].forEach(team=>{
+   let box=document.getElementById("bench-"+team);
+   if(!box||!court.contains(box)||!document.getElementById("list-"+team)){
+     if(box)box.remove();
+     box=document.createElement("div");box.id="bench-"+team;box.className="bench bench-"+team;box.innerHTML=benchBoxHTML(team);court.append(box);
+   }
+ });
+}
+function refreshFromStorage(){
+ // 점수판에 다녀오거나 뒤로 가기로 돌아왔을 때 저장된 내용으로 다시 그림
+ if(!load())return;
+ active=true;$("setup").style.display="none";$("app").style.display="block";render();
+}
 function renderSetup(){ $("names").innerHTML="";for(let i=0;i<24;i++){let input=document.createElement("input");input.placeholder=`학생 ${i+1} 이름`;input.value=students[i]||"";input.dataset.i=i;$("names").append(input)}}
 function begin(){let vals=[...$("names").querySelectorAll("input")].map(x=>x.value.trim()).filter(Boolean);if(!vals.length){alert("학생 이름을 한 명 이상 입력해 주세요.");return}students=vals;placements={};active=true;$("setup").style.display="none";$("app").style.display="block";render();save()}
 function render(){
@@ -96,15 +123,7 @@ function render(){
  const rotationNumbers=[8,7,6,1,9,5,2,3,4,4,3,2,5,9,1,6,7,8];
  for(let i=0;i<18;i++){let side=i<9?"blue":"red",n=i%9,row=Math.floor(n/3),col=n%3;let slot=document.createElement("div");slot.className=`slot ${side} r${row+1} c${col+1}`;slot.dataset.slot=i;let number=document.createElement("span");number.className="slot-number";number.textContent=rotationNumbers[i];slot.append(number);slot.addEventListener("dragover",e=>{e.preventDefault();slot.classList.add("over")});slot.addEventListener("dragleave",()=>slot.classList.remove("over"));slot.addEventListener("drop",e=>{e.preventDefault();slot.classList.remove("over");moveTo(e.dataTransfer.getData("text/plain"),i)});court.append(slot)}
  // 각 팀 후보 박스 생성 (코트 하단)
- const benchBlueBox=document.createElement("div");
- benchBlueBox.id="bench-blue";
- benchBlueBox.className="bench bench-blue";
- benchBlueBox.innerHTML='<div class="bench-inner"><div class="bench-head"><span class="bench-label"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h18M4 14h16M6 14v6M18 14v6M6 10V6M18 10V6M5 6h14"/></svg>A팀 후보<span class="star">★</span></span><span class="bench-count" id="count-blue">0명</span></div><div class="bench-list" id="list-blue"><div class="bench-empty">이름표를 여기로 끌어 놓으세요</div></div></div>';
- const benchRedBox=document.createElement("div");
- benchRedBox.id="bench-red";
- benchRedBox.className="bench bench-red";
- benchRedBox.innerHTML='<div class="bench-inner"><div class="bench-head"><span class="bench-label"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h18M4 14h16M6 14v6M18 14v6M6 10V6M18 10V6M5 6h14"/></svg>B팀 후보<span class="star">★</span></span><span class="bench-count" id="count-red">0명</span></div><div class="bench-list" id="list-red"><div class="bench-empty">이름표를 여기로 끌어 놓으세요</div></div></div>';
- court.append(benchBlueBox,benchRedBox);
+ ensureBench();
  renderStickers();renderManage();
 }
 function sticker(name,key){
@@ -146,6 +165,7 @@ function applyPoolStickerSize(tag){
  tag.style.setProperty('word-break','normal','important');
 }
 function renderStickers(){
+ ensureBench();normalizeBench();
  document.querySelectorAll(".slot .sticker, .bench .sticker").forEach(tag=>tag.remove());
  const pool=$("pool"); pool.innerHTML="";
  const blueBenchEl=document.getElementById("list-blue");
@@ -214,12 +234,15 @@ function moveToBench(team,key){
  if(team==="blue")benchBlue.push(idx);else benchRed.push(idx);
  renderStickers();save();
 }
-function renderManage(){let box=$("manageList");box.innerHTML="";students.forEach((name,i)=>{let row=document.createElement("div");row.className="manage-row";let inp=document.createElement("input");inp.value=name;inp.setAttribute("aria-label",`학생 ${i+1} 이름`);inp.onchange=()=>{students[i]=inp.value.trim()||`학생 ${i+1}`;renderStickers();save()};let del=document.createElement("button");del.textContent="삭제";del.className="danger";del.onclick=()=>{if(!confirm(`${name} 학생을 명단에서 삭제할까요?`))return;students.splice(i,1);let next={};Object.entries(placements).forEach(([slot,idx])=>{idx=Number(idx);if(idx<i)next[slot]=idx;else if(idx>i)next[slot]=idx-1});placements=next;render();save()};row.append(inp,del);box.append(row)})}
+function renderManage(){let box=$("manageList");box.innerHTML="";students.forEach((name,i)=>{let row=document.createElement("div");row.className="manage-row";let inp=document.createElement("input");inp.value=name;inp.setAttribute("aria-label",`학생 ${i+1} 이름`);inp.onchange=()=>{students[i]=inp.value.trim()||`학생 ${i+1}`;renderStickers();save()};let del=document.createElement("button");del.textContent="삭제";del.className="danger";del.onclick=()=>{if(!confirm(`${name} 학생을 명단에서 삭제할까요?`))return;students.splice(i,1);let next={};Object.entries(placements).forEach(([slot,idx])=>{idx=Number(idx);if(idx<i)next[slot]=idx;else if(idx>i)next[slot]=idx-1});placements=next;const shift=list=>list.map(Number).filter(x=>x!==i).map(x=>x>i?x-1:x);benchBlue=shift(benchBlue);benchRed=shift(benchRed);render();save()};row.append(inp,del);box.append(row)})}
 $("startBtn").onclick=begin;$("importBtn").onclick=()=>{if(load()){renderSetup();alert("저장된 명단을 불러왔습니다.")}else alert("저장된 명단이 없습니다.")};$("clearBtn").onclick=()=>{$("names").querySelectorAll("input").forEach(x=>x.value="")};
 $("editBtn").onclick=()=>{if(!active){$("setup").style.display="block";renderSetup();return}let old=$("setup").style.display;$("setup").style.display="none";$("app").style.display="block";renderManage();$("manageList").scrollIntoView({behavior:"smooth",block:"nearest"})};
 $("addBtn").onclick=()=>{students.push(`학생 ${students.length+1}`);renderManage();renderStickers();save();$("manageList").lastElementChild?.scrollIntoView({block:"nearest"})};
 $("doneManage").onclick=()=>{renderStickers();save();$("status").textContent="명단 수정 완료 ✓"};
 $("saveBtn").onclick=save;$("printBtn").onclick=()=>window.print();
 if(load()){active=true;$("setup").style.display="none";$("app").style.display="block";render()}else renderSetup();
+window.addEventListener("pageshow",e=>{if(e.persisted)refreshFromStorage()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&active)refreshFromStorage()});
+window.addEventListener("storage",e=>{if(e.key==="volleyMagnetBoard_v1"&&active)refreshFromStorage()});
 </script>
 </body></html>
